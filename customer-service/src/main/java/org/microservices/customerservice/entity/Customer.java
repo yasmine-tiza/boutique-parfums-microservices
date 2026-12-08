@@ -32,8 +32,13 @@ public class Customer {
 
     private LocalDate dateInscription;
 
+    @Builder.Default
+    @Column(name = "actif", nullable = false)
+    private Boolean actif = true;
+
     @PrePersist
     void onCreate() {
         if (dateInscription == null) dateInscription = LocalDate.now();
+        if (actif == null) actif = true;
     }
 }

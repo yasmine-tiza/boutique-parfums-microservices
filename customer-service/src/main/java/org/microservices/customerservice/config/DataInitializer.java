@@ -26,21 +26,32 @@ public class DataInitializer implements CommandLineRunner {
                         .email("zahia.hocine@mail.com")
                         .telephone("0555123456")
                         .adresse("12 rue des Roses")
-                        .ville("Tizi-Ouzou").build(),
+                        .ville("Tizi-Ouzou")
+                        .actif(true).build(),
 
                 Customer.builder()
                         .nom("YANINA").prenom("Narimane")
                         .email("narimane.yanina@mail.com")
                         .telephone("0666987654")
                         .adresse("5 avenue de la Paix")
-                        .ville("Alger").build(),
+                        .ville("Alger")
+                        .actif(true).build(),
 
                 Customer.builder()
                         .nom("TIZA").prenom("Yasmine")
                         .email("yasmine.tiza@mail.com")
                         .telephone("0777456123")
                         .adresse("8 rue Didouche")
-                        .ville("Bejaia").build()
+                        .ville("Bejaia")
+                        .actif(true).build(),
+
+                Customer.builder()
+                        .nom("BENALI").prenom("Karim")
+                        .email("karim.benali@mail.com")
+                        .telephone("0550111222")
+                        .adresse("3 rue de la Liberté")
+                        .ville("Oran")
+                        .actif(false).build()
         ));
     }
 }
