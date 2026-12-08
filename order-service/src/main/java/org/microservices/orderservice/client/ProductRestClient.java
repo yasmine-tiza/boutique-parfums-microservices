@@ -7,12 +7,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-@FeignClient(name = "product-service", url = "${product.service.url:http://localhost:8082}")
+@FeignClient(name = "product-service", url = "${product.service.url}")
 public interface ProductRestClient {
 
-    @GetMapping("/api/products/{id}")
+    @GetMapping("/products/{id}")
     ProductDto getProductById(@PathVariable("id") Long id);
 
-    @PutMapping("/api/products/{id}/decrement-stock")
-    void decrementStock(@PathVariable("id") Long id, @RequestParam("quantite") Integer quantite);
+    @PutMapping("/products/{id}/decrease-stock")
+    void decreaseStock(@PathVariable("id") Long id, @RequestParam("quantite") Integer quantite);
+
+    @PutMapping("/products/{id}/increase-stock")
+    void increaseStock(@PathVariable("id") Long id, @RequestParam("quantite") Integer quantite);
 }

@@ -25,7 +25,7 @@ public class Commande {
 
     private String motifAnnulation;
 
-    @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "commande", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<LigneCommande> lignes = new ArrayList<>();
 
     public Commande() {

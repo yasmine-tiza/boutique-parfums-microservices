@@ -13,8 +13,9 @@ import org.microservices.orderservice.model.Commande;
 import org.microservices.orderservice.model.LigneCommande;
 import org.microservices.orderservice.model.StatutCommande;
 import org.microservices.orderservice.repository.CommandeRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,6 +26,8 @@ import java.util.Map;
 
 @Service
 public class OrderService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
     private final CommandeRepository commandeRepository;
     private final CustomerRestClient customerRestClient;
@@ -39,7 +42,6 @@ public class OrderService {
         this.productRestClient = productRestClient;
     }
 
-    @Transactional
     public OrderResponse createOrder(OrderRequest request) {
         if (request == null || request.getCustomerId() == null) {
             throw ApiException.badRequest("L'identifiant client (customerId) est obligatoire.");
@@ -48,13 +50,11 @@ public class OrderService {
             throw ApiException.badRequest("La commande doit contenir au moins une ligne.");
         }
 
-        // 1. Vérifier le client
         CustomerDto customer = fetchCustomer(request.getCustomerId());
         if (!isCustomerActive(customer)) {
             throw ApiException.conflict("Le client " + request.getCustomerId() + " n'est pas actif.");
         }
 
-        // 2. Vérifier tous les produits et le stock AVANT toute modification
         Map<Long, ProductDto> productsById = new LinkedHashMap<>();
         for (OrderLineRequest line : request.getLignes()) {
             if (line.getProductId() == null || line.getQuantite() == null || line.getQuantite() <= 0) {
@@ -67,7 +67,6 @@ public class OrderService {
             productsById.put(line.getProductId(), product);
         }
 
-        // 3. Préparer et sauvegarder la commande initiale
         Commande commande = new Commande();
         commande.setCustomerId(request.getCustomerId());
         commande.setDateCommande(LocalDateTime.now());
@@ -94,26 +93,26 @@ public class OrderService {
         commande.setTotal(total);
         commande = commandeRepository.save(commande);
 
-        // 4. Décrémenter le stock avec compensation en cas d'échec
         List<OrderLineRequest> decrementedLines = new ArrayList<>();
         try {
             for (OrderLineRequest lineReq : request.getLignes()) {
-                productRestClient.decrementStock(lineReq.getProductId(), lineReq.getQuantite());
+                productRestClient.decreaseStock(lineReq.getProductId(), lineReq.getQuantite());
                 decrementedLines.add(lineReq);
             }
         } catch (FeignException ex) {
+            log.warn("Erreur Feign lors de la decrementation du stock pour la commande {}", commande.getId(), ex);
             compensateStock(decrementedLines);
             commande.setStatut(StatutCommande.CANCELLED);
             commande.setMotifAnnulation("Echec lors de la mise a jour du stock produit");
             commandeRepository.save(commande);
-            if (ex.status() == 404) {
-                throw ApiException.notFound("Produit introuvable lors de la mise a jour du stock.");
-            }
-            if (ex.status() == 409 || ex.status() == 400) {
-                throw ApiException.conflict("Conflit ou stock insuffisant lors de la mise a jour du stock.");
-            }
-            throw ApiException.serviceUnavailable("Service produit indisponible pendant la commande.");
+            throw toApiException(
+                    ex,
+                    "Produit introuvable lors de la mise a jour du stock.",
+                    "Conflit ou stock insuffisant lors de la mise a jour du stock.",
+                    "Service produit indisponible pendant la commande."
+            );
         } catch (RuntimeException ex) {
+            log.error("Erreur inattendue lors de la decrementation du stock pour la commande {}", commande.getId(), ex);
             compensateStock(decrementedLines);
             commande.setStatut(StatutCommande.CANCELLED);
             commande.setMotifAnnulation("Erreur interne lors de la validation de la commande");
@@ -121,7 +120,6 @@ public class OrderService {
             throw ApiException.serviceUnavailable("Erreur lors de la mise a jour du stock.");
         }
 
-        // 5. Confirmer la commande
         commande.setStatut(StatutCommande.CONFIRMED);
         commande = commandeRepository.save(commande);
         return toResponse(commande);
@@ -149,10 +147,12 @@ public class OrderService {
             }
             return customer;
         } catch (FeignException ex) {
-            if (ex.status() == 404) {
-                throw ApiException.notFound("Client introuvable : " + customerId);
-            }
-            throw ApiException.serviceUnavailable("Service client indisponible.");
+            throw toApiException(
+                    ex,
+                    "Client introuvable : " + customerId,
+                    "Conflit lors de la recuperation du client : " + customerId,
+                    "Service client indisponible."
+            );
         }
     }
 
@@ -164,26 +164,42 @@ public class OrderService {
             }
             return product;
         } catch (FeignException ex) {
-            if (ex.status() == 404) {
-                throw ApiException.notFound("Produit introuvable : " + productId);
-            }
-            throw ApiException.serviceUnavailable("Service produit indisponible.");
+            throw toApiException(
+                    ex,
+                    "Produit introuvable : " + productId,
+                    "Conflit lors de la recuperation du produit : " + productId,
+                    "Service produit indisponible."
+            );
         }
     }
 
     private boolean isCustomerActive(CustomerDto customer) {
-        // Adapte selon le champ réel de CustomerDto (ex: customer.isActif() ou customer.getActif())
-        return true;
+        return customer != null && Boolean.TRUE.equals(customer.getActif());
     }
 
     private void compensateStock(List<OrderLineRequest> decrementedLines) {
         for (OrderLineRequest line : decrementedLines) {
             try {
-                productRestClient.decrementStock(line.getProductId(), -line.getQuantite());
-            } catch (Exception ignored) {
-                // On tente de restaurer toutes les lignes déjà décrémentées
+                productRestClient.increaseStock(line.getProductId(), line.getQuantite());
+            } catch (Exception ex) {
+                log.error("Echec de compensation du stock pour le produit {} (quantite {})",
+                        line.getProductId(), line.getQuantite(), ex);
             }
         }
+    }
+
+    private ApiException toApiException(
+            FeignException ex,
+            String notFoundMessage,
+            String conflictMessage,
+            String unavailableMessage) {
+        if (ex.status() == 404) {
+            return ApiException.notFound(notFoundMessage);
+        }
+        if (ex.status() == 409 || ex.status() == 400) {
+            return ApiException.conflict(conflictMessage);
+        }
+        return ApiException.serviceUnavailable(unavailableMessage);
     }
 
     private OrderResponse toResponse(Commande commande) {

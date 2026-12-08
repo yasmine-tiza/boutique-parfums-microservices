@@ -1,10 +1,14 @@
 package org.microservices.orderservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CustomerDto {
 
     private Long id;
     private String nom;
     private String email;
+    private Boolean actif;
 
     public CustomerDto() {
     }
@@ -31,5 +35,13 @@ public class CustomerDto {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public Boolean getActif() {
+        return actif;
+    }
+
+    public void setActif(Boolean actif) {
+        this.actif = actif;
     }
 }
