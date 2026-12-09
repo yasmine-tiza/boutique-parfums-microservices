@@ -8,12 +8,12 @@ import org.springframework.data.repository.query.Param;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Product p SET p.quantiteStock = p.quantiteStock - :quantite " +
             "WHERE p.id = :id AND p.quantiteStock >= :quantite")
     int decrementerStock(@Param("id") Long id, @Param("quantite") int quantite);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Product p SET p.quantiteStock = p.quantiteStock + :quantite " +
             "WHERE p.id = :id")
     int incrementerStock(@Param("id") Long id, @Param("quantite") int quantite);
