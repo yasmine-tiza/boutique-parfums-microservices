@@ -1,12 +1,17 @@
 package org.microservices.orderservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.math.BigDecimal;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ProductDto {
 
     private Long id;
     private String nom;
     private BigDecimal prix;
+
+    @JsonAlias("quantiteStock")
     private Integer stock;
 
     public ProductDto() {
@@ -43,4 +48,7 @@ public class ProductDto {
     public void setStock(Integer stock) {
         this.stock = stock;
     }
+
+
+
 }
