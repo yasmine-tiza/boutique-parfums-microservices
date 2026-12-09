@@ -48,4 +48,7 @@ public class ProductDto {
     public void setStock(Integer stock) {
         this.stock = stock;
     }
+
+
+
 }

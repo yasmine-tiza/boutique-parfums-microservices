@@ -8,6 +8,7 @@ import org.microservices.orderservice.dto.OrderLineRequest;
 import org.microservices.orderservice.dto.OrderRequest;
 import org.microservices.orderservice.dto.OrderResponse;
 import org.microservices.orderservice.dto.ProductDto;
+import org.microservices.orderservice.dto.StockRequest;
 import org.microservices.orderservice.exception.ApiException;
 import org.microservices.orderservice.model.Commande;
 import org.microservices.orderservice.model.LigneCommande;
@@ -96,7 +97,9 @@ public class OrderService {
         List<OrderLineRequest> decrementedLines = new ArrayList<>();
         try {
             for (OrderLineRequest lineReq : request.getLignes()) {
-                productRestClient.decreaseStock(lineReq.getProductId(), lineReq.getQuantite());
+                productRestClient.decreaseStock(
+                        lineReq.getProductId(),
+                        new StockRequest(lineReq.getQuantite()));
                 decrementedLines.add(lineReq);
             }
         } catch (FeignException ex) {
@@ -180,7 +183,9 @@ public class OrderService {
     private void compensateStock(List<OrderLineRequest> decrementedLines) {
         for (OrderLineRequest line : decrementedLines) {
             try {
-                productRestClient.increaseStock(line.getProductId(), line.getQuantite());
+                productRestClient.increaseStock(
+                        line.getProductId(),
+                        new StockRequest(line.getQuantite()));
             } catch (Exception ex) {
                 log.error("Echec de compensation du stock pour le produit {} (quantite {})",
                         line.getProductId(), line.getQuantite(), ex);
