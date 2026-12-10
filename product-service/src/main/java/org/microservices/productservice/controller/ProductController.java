@@ -1,5 +1,5 @@
 package org.microservices.productservice.controller;
-
+import org.springframework.core.env.Environment;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.microservices.productservice.dto.DisponibiliteResponse;
@@ -63,5 +63,10 @@ public class ProductController {
     public Product incrementerStock(@PathVariable Long id,
                                     @Valid @RequestBody StockRequest request) {
         return service.incrementerStock(id, request.quantite());
+    }
+    @GetMapping("/instance")
+    public String getInstance(Environment environment) {
+        return "product-service sur le port : "
+                + environment.getProperty("local.server.port");
     }
 }
