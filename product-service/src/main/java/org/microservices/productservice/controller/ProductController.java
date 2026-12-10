@@ -17,7 +17,7 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService service;
-
+    private final Environment environment;
     @GetMapping
     public List<Product> getAll() {
         return service.findAll();
@@ -65,7 +65,7 @@ public class ProductController {
         return service.incrementerStock(id, request.quantite());
     }
     @GetMapping("/instance")
-    public String getInstance(Environment environment) {
+    public String getInstance() {
         return "product-service sur le port : "
                 + environment.getProperty("local.server.port");
     }
